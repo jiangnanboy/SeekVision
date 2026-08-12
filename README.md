@@ -32,7 +32,7 @@ SeekVision觅影系统是图像视频可视化检索系统，支持项目管理�
 
 <img src="seekvision1.png" alt="Image" width="80%" />
 
-<img src="seekvision2 .png" alt="Image" width="80%" />
+<img src="seekvision2.png" alt="Image" width="80%" />
 
 <img src="seekvision3.png" alt="Image" width="80%" />
 
