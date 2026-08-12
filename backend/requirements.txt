@@ -1,0 +1,25 @@
+fastapi>=0.100.0
+uvicorn>=0.23.0
+python-multipart>=0.0.6
+sqlalchemy>=2.0.0
+python-jose[cryptography]>=3.3.0
+Pillow>=9.0.0
+
+# VideoRAG 核心依赖（已内置在 backend/videorag/）
+torch>=2.0.0
+torchvision>=0.15.0
+transformers>=4.30.0
+ultralytics>=8.0.0
+opencv-python>=4.8.0
+numpy>=1.24.0
+
+# 可选：OCR
+# easyocr
+# paddleocr
+
+# 可选：多模态 LLM
+# （需要 transformers 已包含）
+
+# 可选：其他存储引擎
+# chromadb>=0.4.0
+# qdrant-client>=1.7.0
