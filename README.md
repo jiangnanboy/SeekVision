@@ -47,7 +47,7 @@ SeekVision觅影系统是图像视频可视化检索系统，支持项目管理�
 ### 1. 安装依赖
 
 ```bash
-# 后端（VideoRAG 已内置在 backend/videorag/，无需额外安装）
+# 后端（VideoRAG 已内置在 backend/videorag/）
 cd backend
 pip install -r requirements.txt
 
