@@ -6,8 +6,9 @@ export default defineConfig({
   server: {
     port: 3000,
     proxy: {
-      '/api': 'http://localhost:8000',
-      '/uploads': 'http://localhost:8000'
+      '/api': { target: 'http://127.0.0.1:8001', ws: true },
+      '/uploads': 'http://127.0.0.1:8001',
+      '/analytics': 'http://127.0.0.1:8001'
     }
   }
 })

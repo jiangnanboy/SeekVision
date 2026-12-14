@@ -50,6 +50,10 @@ class ChromaStore(VectorStoreBase):
         try: self.collection.delete(ids=[str(id)])
         except: pass
 
+    def delete_by_path(self, image_path):
+        try: self.collection.delete(where={"image_path": str(image_path)})
+        except: pass
+
     def clear(self):
         try:
             self.client.delete_collection("videorag")

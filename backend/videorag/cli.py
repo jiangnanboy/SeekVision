@@ -21,16 +21,12 @@ def cli():
 @click.argument("path")
 @click.option("--fps", default=1, help="Frames per second for video")
 @click.option("--store", default="sqlite", help="Vector store: sqlite, chroma, qdrant")
-@click.option("--detector", default=None, help="Detector: yolo, grounding-dino")
 @click.option("--domain", default=None, help="Domain hint")
-def index(path, fps, store, detector, domain):
+def index(path, fps, store, domain):
     from videorag import VideoRAG
     kwargs = {"store": store}
     if domain:
         kwargs["domain_hint"] = domain
-    if detector and detector == "grounding-dino":
-        from videorag.detectors.grounding_dino import GroundingDINODetector
-        kwargs["detector"] = GroundingDINODetector()
     rag = VideoRAG(**kwargs)
     rag.index(path, fps=fps)
 

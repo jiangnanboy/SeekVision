@@ -41,8 +41,9 @@ class ReRanker:
                 inputs = self._proc(text=[query_text], images=image, return_tensors="pt", padding=True)
                 with torch.no_grad():
                     outputs = self._model(**inputs)
-                    score = outputs.logits_per_image[0][0].item()
-                    score = 1.0 / (1.0 + np.exp(-score / 100.0))
+                    logit = outputs.logits_per_image[0][0].item()
+                # CLIP logits 量级约 ±5，直接 sigmoid 映射到 (0,1)；除以 100 会恒为 0.5 导致重排失效
+                score = 1.0 / (1.0 + np.exp(-logit))
                 scored.append((candidate, float(score)))
             except:
                 scored.append((candidate, candidate.get("score",0)))

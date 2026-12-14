@@ -7,7 +7,8 @@ from pydantic import BaseModel
 
 from models import get_db, User, Project, SearchHistory
 from auth import get_current_user
-from config import UPLOAD_DIR, INDEX_DIR
+from config import UPLOAD_DIR, INDEX_DIR, ANALYTICS_DIR
+from routes.index_routes import _drop_rag
 
 router = APIRouter(prefix="/api/projects", tags=["Projects"])
 
@@ -122,6 +123,22 @@ def delete_project(
     index_dir = os.path.join(INDEX_DIR, str(project_id))
     if os.path.exists(index_dir):
         shutil.rmtree(index_dir, ignore_errors=True)
+
+    # Delete analytics outputs
+    analytics_dir = os.path.join(ANALYTICS_DIR, str(project_id))
+    if os.path.exists(analytics_dir):
+        shutil.rmtree(analytics_dir, ignore_errors=True)
+
+    # Drop in-memory RAG instance
+    _drop_rag(project_id)
+
+    # 停止该项目的实时监控会话（后台线程持续占摄像头/CPU，必须主动停）
+    try:
+        from analytics import live
+        for s in live.list_sessions(project_id):
+            live.stop_session(s.get("session_id"), project_id)
+    except Exception as e:  # noqa: BLE001
+        print(f"[Projects] 停止监控会话失败：{e}")
 
     db.delete(project)
     db.commit()

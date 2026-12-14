@@ -54,10 +54,10 @@ class VideoRAG:
         self._backend = auto_select_backend()
         print(f"[VideoRAG] Backend: {self._backend.name}")
         
-        # Detector
+        # Detector（统一使用 YOLO26，OpenCV 5 DNN）
         if detector is None:
-            self._detector = self._backend
-            print("[VideoRAG] Detector: default (YOLO)")
+            self._detector = self._load_detector("yolo26")
+            print("[VideoRAG] Detector: default (YOLO26)")
         elif isinstance(detector, str):
             self._detector = self._load_detector(detector)
             print(f"[VideoRAG] Detector: {detector}")
@@ -82,16 +82,24 @@ class VideoRAG:
         
         # OCR
         if ocr:
-            from .ocr import OCREngine
-            engine = ocr if isinstance(ocr, str) else "paddleocr"
-            self._ocr = OCREngine(engine=engine)
-            print(f"[VideoRAG] OCR: {self._ocr.engine_name}")
+            try:
+                from .ocr import OCREngine
+                engine = ocr if isinstance(ocr, str) else "paddleocr"
+                self._ocr = OCREngine(engine=engine)
+                print(f"[VideoRAG] OCR: {self._ocr.engine_name}")
+            except Exception as e:  # noqa: BLE001
+                self._ocr = None
+                print(f"[VideoRAG] OCR 不可用，已降级为无 OCR：{e}")
         
         # Multimodal
         if multimodal:
-            from .multimodal import MultimodalEngine
-            self._multimodal = MultimodalEngine(model=multimodal, api_key=api_key)
-            print(f"[VideoRAG] Multimodal: {self._multimodal.model_name}")
+            try:
+                from .multimodal import MultimodalEngine
+                self._multimodal = MultimodalEngine(model=multimodal, api_key=api_key)
+                print(f"[VideoRAG] Multimodal: {self._multimodal.model_name}")
+            except Exception as e:  # noqa: BLE001
+                self._multimodal = None
+                print(f"[VideoRAG] 多模态模型不可用，已降级为普通检索：{e}")
         
         # Re-ranker
         if rerank:
@@ -116,11 +124,9 @@ class VideoRAG:
         print("[VideoRAG] Ready.")
     
     def _load_detector(self, name):
-        if name in ("grounding-dino", "grounding_dino", "gdino"):
-            from .detectors.grounding_dino import GroundingDINODetector
-            return GroundingDINODetector(text_prompt=self.domain_hint)
-        elif name in ("yolo", "yolo11"):
-            return self._backend
+        if name in ("yolo26", "ocv5", "opencv5", "opencv5-yolo26"):
+            from .detectors.ocv5_yolo import OpenCV5Yolo26Detector
+            return OpenCV5Yolo26Detector()
         else:
             raise ValueError(f"Unknown detector: {name}")
     
@@ -146,8 +152,14 @@ class VideoRAG:
                     from .store.sqlite_store import SQLiteStore
                     return SQLiteStore(path)
             elif store_type == "qdrant":
-                from .store.qdrant_store import QdrantStore
-                return QdrantStore()
+                try:
+                    from .store.qdrant_store import QdrantStore
+                    return QdrantStore()
+                except ImportError:
+                    print("[VideoRAG] Qdrant 未安装，已降级为 SQLite（pip install qdrant-client）")
+                    self._store_type = "sqlite"
+                    from .store.sqlite_store import SQLiteStore
+                    return SQLiteStore(path)
             else:
                 raise ValueError(f"Unknown store: {store_type}")
         return store_type
@@ -247,6 +259,11 @@ class VideoRAG:
     def clear(self):
         self._store.clear()
         print("[VideoRAG] Index cleared.")
+        return self
+    
+    def remove_file(self, image_path):
+        """删除某个文件对应的全部向量（用于文件删除时清理索引）。"""
+        self._store.delete_by_path(image_path)
         return self
     
     def __repr__(self):

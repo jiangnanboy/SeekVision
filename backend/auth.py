@@ -1,5 +1,4 @@
 """VideoRAG App — Authentication"""
-import hashlib
 import datetime
 from typing import Optional
 from jose import JWTError, jwt
@@ -9,16 +8,9 @@ from sqlalchemy.orm import Session
 
 from config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
 from models import get_db, User
+from security import hash_password, verify_password
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
-
-
-def hash_password(password: str) -> str:
-    return hashlib.sha256(password.encode()).hexdigest()
-
-
-def verify_password(password: str, hashed: str) -> bool:
-    return hash_password(password) == hashed
 
 
 def create_access_token(user_id: int) -> str:

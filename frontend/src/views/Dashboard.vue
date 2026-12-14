@@ -75,6 +75,9 @@
       <div v-else-if="projects.length === 0" class="empty-state">
         <div class="icon">📁</div>
         <p>还没有项目，点击"新建项目"开始</p>
+        <p style="font-size:0.85rem;color:var(--text-muted);margin-top:8px;line-height:1.7">
+          创建项目后即可：上传图片/视频 → 一键索引 → 用大白话搜索 / 智能分析 / 实时监控
+        </p>
       </div>
 
       <!-- Project grid -->

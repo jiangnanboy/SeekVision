@@ -57,6 +57,19 @@ class QdrantStore(VectorStoreBase):
 
     def delete(self, id): pass
 
+    def delete_by_path(self, image_path):
+        try:
+            from qdrant_client.models import Filter, FieldCondition, MatchValue, FilterSelector
+            self.client.delete(
+                collection_name=self.collection_name,
+                points_selector=FilterSelector(
+                    filter=Filter(must=[
+                        FieldCondition(key="image_path", match=MatchValue(value=str(image_path)))
+                    ])
+                ),
+            )
+        except Exception: pass
+
     def clear(self):
         from qdrant_client.models import Distance, VectorParams
         self.client.recreate_collection(collection_name=self.collection_name,

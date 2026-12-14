@@ -17,6 +17,7 @@ class User(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     username = Column(String(50), unique=True, nullable=False, index=True)
     password_hash = Column(String(128), nullable=False)
+    must_change_password = Column(Integer, default=0)  # 0/1：首次登录强制改密
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     projects = relationship("Project", back_populates="owner", cascade="all, delete-orphan")
@@ -65,20 +66,51 @@ class SearchHistory(Base):
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
 
+def _migrate_users():
+    """为存量数据库补充新增列（create_all 不会修改已有表）。"""
+    with engine.begin() as conn:
+        cols = [r[1] for r in conn.exec_driver_sql("PRAGMA table_info(users)")]
+        if "must_change_password" not in cols:
+            conn.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN must_change_password INTEGER DEFAULT 0"
+            )
+
+
 def init_db():
     Base.metadata.create_all(bind=engine)
+    _migrate_users()
     # Create default admin if no users exist
-    import hashlib
+    from security import hash_password, verify_password
     db = SessionLocal()
     try:
         if db.query(User).count() == 0:
             admin = User(
                 username="admin",
-                password_hash=hashlib.sha256("admin123".encode()).hexdigest()
+                password_hash=hash_password("admin123"),
+                must_change_password=1,
             )
             db.add(admin)
             db.commit()
+            db.refresh(admin)
+            # 自动创建默认项目，登录即可进入功能页
+            db.add(Project(
+                name="默认项目",
+                description="自动创建的项目，可在此上传图片/视频进行检索与分析",
+                owner_id=admin.id,
+                store_type="sqlite",
+                ocr_enabled=0,
+                multimodal_model="",
+            ))
+            db.commit()
             print("[Init] Default user created: admin / admin123")
+            print("[Init] 警告：请在首次登录后修改默认管理员密码。")
+        else:
+            # 存量默认管理员若仍使用 admin123，则强制改密
+            admin = db.query(User).filter(User.username == "admin").first()
+            if admin and verify_password("admin123", admin.password_hash) and not admin.must_change_password:
+                admin.must_change_password = 1
+                db.commit()
+                print("[Init] 检测到默认管理员密码未修改，已要求首次登录后改密。")
     finally:
         db.close()
 

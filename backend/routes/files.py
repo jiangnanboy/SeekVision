@@ -17,6 +17,15 @@ def get_project_dir(project_id: int) -> str:
     return d
 
 
+def _file_url(filepath: str) -> str:
+    """把本地文件路径转成 /uploads/... Web URL。"""
+    try:
+        rel = os.path.relpath(filepath, UPLOAD_DIR)
+        return "/uploads/" + rel.replace(os.sep, "/")
+    except Exception:
+        return ""
+
+
 @router.post("/upload")
 async def upload_files(
     project_id: int,
@@ -42,25 +51,41 @@ async def upload_files(
                 detail=f"Unsupported file type: {ext}. Allowed: images ({', '.join(IMAGE_EXTENSIONS)}), videos ({', '.join(VIDEO_EXTENSIONS)})"
             )
 
-        # Read and check size
-        content = await f.read()
-        if len(content) > MAX_UPLOAD_SIZE:
-            raise HTTPException(status_code=400, detail=f"File too large: {f.filename}")
-
-        # Save with unique name
-        unique_name = f"{uuid.uuid4().hex}_{f.filename}"
+        # 流式保存（分块写入，避免整文件读入内存）
+        safe_name = os.path.basename(f.filename or "file")
+        unique_name = f"{uuid.uuid4().hex}_{safe_name}"
         filepath = os.path.join(project_dir, unique_name)
-        with open(filepath, "wb") as out:
-            out.write(content)
+        file_size = 0
+        try:
+            with open(filepath, "wb") as out:
+                while True:
+                    chunk = await f.read(1024 * 1024)  # 1MB 分块
+                    if not chunk:
+                        break
+                    file_size += len(chunk)
+                    if file_size > MAX_UPLOAD_SIZE:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"File too large: {f.filename}"
+                        )
+                    out.write(chunk)
+        except HTTPException:
+            if os.path.exists(filepath):
+                os.remove(filepath)
+            raise
+        except Exception:
+            if os.path.exists(filepath):
+                os.remove(filepath)
+            raise
 
         file_type = "video" if ext in VIDEO_EXTENSIONS else "image"
 
         db_file = ProjectFile(
             project_id=project_id,
-            filename=f.filename,
+            filename=safe_name,
             filepath=filepath,
             file_type=file_type,
-            file_size=len(content),
+            file_size=file_size,
             indexed=0
         )
         db.add(db_file)
@@ -71,7 +96,7 @@ async def upload_files(
             "id": db_file.id,
             "filename": f.filename,
             "file_type": file_type,
-            "file_size": len(content)
+            "file_size": file_size
         })
 
     return {"status": "success", "uploaded": uploaded, "count": len(uploaded)}
@@ -94,7 +119,9 @@ def list_files(
         {
             "id": f.id, "filename": f.filename, "file_type": f.file_type,
             "file_size": f.file_size, "indexed": bool(f.indexed),
-            "created_at": str(f.created_at)
+            "missing": not os.path.exists(f.filepath),
+            "created_at": str(f.created_at),
+            "url": _file_url(f.filepath),
         }
         for f in files
     ]
@@ -122,6 +149,22 @@ def delete_file(
     # Delete physical file
     if os.path.exists(f.filepath):
         os.remove(f.filepath)
+
+    # 清理索引中的向量（仅当文件已索引过）
+    if f.indexed:
+        from routes.index_routes import _rag_instances, _get_rag
+        rag = _rag_instances.get(project_id)
+        if rag is None:
+            try:
+                rag = _get_rag(project_id, db)  # 懒加载，确保索引被清理
+            except Exception as e:  # noqa: BLE001
+                print(f"[Files] 加载索引引擎失败，跳过清理 {f.filename}: {e}")
+                rag = None
+        if rag is not None:
+            try:
+                rag.remove_file(f.filepath)
+            except Exception as e:  # noqa: BLE001
+                print(f"[Files] 清理索引失败 {f.filename}: {e}")
 
     db.delete(f)
     db.commit()

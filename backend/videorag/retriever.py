@@ -50,23 +50,35 @@ class Retriever:
                 "image_path":r.get("image_path",""),"score":round(float(r.get("score",0)),4),
                 "label":r.get("label",""),"confidence":round(float(r.get("confidence",0)),4),
                 "bbox":r.get("bbox",[]),"timestamp":r.get("timestamp",""),
-                "source_type":r.get("source_type","image")
+                "source_type":r.get("source_type","image"),
+                "ocr_text":r.get("ocr_text","")
             }
             label = r.get("label","")
             if label == "whole_image": whole_images.append(formatted)
             elif label in SKIP_LABELS: small_objects.append(formatted)
             else: real_detections.append(formatted)
-        seen_paths = set()
+
+        # 视频的多个命中帧共享同一 image_path，按 (path, timestamp) 去重；图片按 path 去重。
+        def dedup_key(r):
+            ts = str(r.get("timestamp", ""))
+            if r.get("source_type") == "video" and ts:
+                return r["image_path"] + "|" + ts
+            return r["image_path"]
+
+        seen = set()
         final = []
         for r in real_detections:
-            if r["image_path"] not in seen_paths:
-                seen_paths.add(r["image_path"]); final.append(r)
+            k = dedup_key(r)
+            if k not in seen:
+                seen.add(k); final.append(r)
         if len(final) < top_k:
             for r in small_objects:
-                if r["image_path"] not in seen_paths:
-                    seen_paths.add(r["image_path"]); final.append(r)
+                k = dedup_key(r)
+                if k not in seen:
+                    seen.add(k); final.append(r)
         if len(final) < top_k:
             for r in whole_images:
-                if r["image_path"] not in seen_paths:
-                    seen_paths.add(r["image_path"]); final.append(r)
+                k = dedup_key(r)
+                if k not in seen:
+                    seen.add(k); final.append(r)
         return final[:top_k]

@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Backend runtime data（数据库、上传、索引、分析产物）
+backend/data/
+
+# Runtime logs & pid files
+backend/_run*.log
+backend/_run.pid
+frontend/_dev*.log
+frontend/_dev.pid
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/frontend.log
+frontend/frontend.err
+
+# Model source weights（仅重新导出 ONNX 时需要，运行时不需）
+backend/analytics/models/*.pt
+
+# IDE
+.idea/
+.vscode/
+
+# 环境变量（含 LLM API Key / SECRET_KEY 等敏感信息）
+.env
+.env.*
+!.env.example

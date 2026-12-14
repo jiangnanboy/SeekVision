@@ -1,0 +1,10 @@
+data/
+__pycache__/
+*.pyc
+*.pt
+tests/
+_run*
+*.log
+*.pid
+.venv/
+venv/

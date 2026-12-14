@@ -15,7 +15,13 @@
         </div>
         <div class="form-group">
           <label>密码</label>
-          <input v-model="form.password" class="input" type="password" placeholder="请输入密码" required />
+          <div style="position:relative">
+            <input v-model="form.password" class="input" :type="showPassword ? 'text' : 'password'" placeholder="请输入密码" required style="padding-right:60px" />
+            <button type="button" class="btn btn-outline btn-sm" @click="showPassword = !showPassword"
+                    style="position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:4px 10px">
+              {{ showPassword ? '隐藏' : '显示' }}
+            </button>
+          </div>
         </div>
 
         <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center" :disabled="loading">
@@ -45,6 +51,7 @@ const auth = useAuthStore()
 const isRegister = ref(false)
 const loading = ref(false)
 const error = ref('')
+const showPassword = ref(false)
 
 const form = ref({
   username: '',

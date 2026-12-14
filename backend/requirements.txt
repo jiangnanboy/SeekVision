@@ -1,17 +1,28 @@
 fastapi>=0.100.0
 uvicorn>=0.23.0
 python-multipart>=0.0.6
+httpx>=0.24.0
 sqlalchemy>=2.0.0
 python-jose[cryptography]>=3.3.0
 Pillow>=9.0.0
 
 # VideoRAG 核心依赖（已内置在 backend/videorag/）
+# 检测：YOLO26（OpenCV 5 DNN，CPU）；嵌入：CLIP（torch）
 torch>=2.0.0
 torchvision>=0.15.0
-transformers>=4.30.0
-ultralytics>=8.0.0
-opencv-python>=4.8.0
-numpy>=1.24.0
+# 锁定 4.x：transformers 5.x 改了 CLIP/Qwen 的接口，易不兼容
+transformers>=4.40.0,<5.0.0
+opencv-python==5.0.0.93
+# 锁定 <2：pandas/matplotlib/sklearn 等历史包仍是 NumPy 1.x 编译，2.x 会破坏它们
+numpy>=1.24.0,<2.0.0
+
+# 分析结果视频转码：OpenCV 默认 mp4v 编码浏览器 <video> 不播，用 imageio-ffmpeg 转 H.264
+imageio-ffmpeg>=0.4.9
+
+# 可选：重新导出 YOLO26 ONNX 模型时使用（运行时不需）
+# ultralytics>=8.4.0
+# onnx>=1.16
+# onnxslim>=0.1
 
 # 可选：OCR
 # easyocr
